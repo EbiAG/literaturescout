@@ -1,0 +1,31 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# App state and dev data
+scratch-vault/
+*.log
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# headless screenshots taken during development
+.shots/
+
+# install: config, caches and logs of a portable install (install.ps1 -Portable)
+.local/
+LiteratureScout-*.zip
+
+# website: generated pages and the built site (website/build.py)
+website/build/

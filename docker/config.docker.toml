@@ -1,0 +1,48 @@
+# LiteratureScout: configuration inside the container.
+# Copied to /config/config.toml on the first start if that file is missing.
+# Everything the Settings pages change is saved to /data/settings.json over it.
+
+[paths]
+# No Obsidian vault: the app owns its data (notes, digests, feed list) under /data/data.
+local = "/data/local"               # logs and state
+app_state = "/data"                 # settings overlay, caches, data folder
+
+[server]
+host = "0.0.0.0"                    # inside the container; compose publishes it on 127.0.0.1 only
+port = 14242
+
+[feeds]
+allow_write = true
+
+[zotero]
+user_id_env = "ZOTERO_USER_ID"      # pass both through the environment (compose: environment: or an .env file)
+api_key_env = "ZOTERO_API_KEY"
+refresh_minutes = 15
+excluded_collections = []
+
+[jobs]
+backend = "internal"                # the app runs its jobs itself
+schedule = { fetch = ["08:00"] }
+catch_up = true
+
+[llm]
+mode = "local"
+base_url = "http://host.docker.internal:11434/v1"   # Ollama on the host; or http://ollama:11434/v1 with the sidecar
+model = "qwen3:14b"
+# For a provider: mode = "api", base_url = "https://openrouter.ai/api/v1", api_key_env = "LITERATURESCOUT_LLM_KEY"
+
+[embeddings]
+mode = "endpoint"
+base_url = "http://host.docker.internal:11434/v1"
+model = "nomic-embed-text"          # ollama pull nomic-embed-text (or qwen3-embedding:0.6b)
+top_n = 100
+
+[notes]
+mode = "app"
+allow_write = true
+
+[email]
+enabled = false
+
+[autocommit]
+enabled = false

@@ -1,0 +1,126 @@
+# LiteratureScout: the config file written at install.
+#
+# The installer (install.ps1 / install.sh, or python -m literaturescout.install)
+# copies this to config.toml in the app folder (default: the per-OS app data folder
+# LiteratureScout, e.g. %LOCALAPPDATA%\LiteratureScout; <repo>/.local with -Portable)
+# and fills in the paths and the port; or point LITERATURESCOUT_APP_CONFIG at a copy.
+# Every key is optional; the defaults live in backend/literaturescout/config.py.
+# Paths may use forward slashes.
+#
+# This file says where things live and how the app is reached. Everything else is
+# set on the Settings pages and saved to <app_state>/settings.json, which the app
+# applies over this file. Secrets never go in here: Zotero credentials, API keys
+# and the e-mail password come from the environment variable named here when it is
+# set, otherwise from the system credential store, where the Settings pages put them.
+
+[paths]
+# local     = ""                    # default: the per-OS app data folder LiteratureScout (logs/, state/)
+# app_state = ""                    # default: <local>/app (settings.json, pool/, Zotero cache, feed backups, app.log)
+
+[folders]                           # where the notes and the digests live (Settings → Notes folder changes it and moves the files)
+# path    = "C:/path/to/your/Notes" # optional: a folder of your own (an Obsidian vault, for example); without it the app keeps them in <app_state>/data
+# notes   = "Papers"                # the two subfolders inside that folder
+# digests = "Digests"
+
+[server]
+host = "127.0.0.1"                  # keep loopback: the app has no login
+port = 14242
+
+[feeds]
+# backups_keep = 50                 # timestamped copies of the feed list kept under <app_state>/backups
+
+[zotero]
+user_id_env = "ZOTERO_USER_ID"      # NAMES of environment variables, read first; otherwise the credential store (Settings → Zotero)
+api_key_env = "ZOTERO_API_KEY"
+refresh_minutes = 15                # 0 disables the background refresh
+# tag_queue   = "note-queued"       # the workflow tags (Settings → Zotero)
+# tag_claimed = "note-in-progress"
+# tag_done    = "note-done"
+# tag_failed  = "note-failed"
+# highlight_tag = "model-highlight" # on the highlights the model adds to a PDF
+# excluded_collections = ["Teaching"]   # Zotero collections (and subcollections) never shown or noted
+# write_tags = false                # Move the workflow tags (Settings → Zotero → Workflow), off until turned on
+# highlights = "note"               # off | note (in the note) | pdf (in the note and on the PDF in Zotero)
+
+[notes]                             # module 3: paper notes
+# enabled = false                   # on: the Papers tab and the nightly note job (Settings → General)
+# max_per_run = 10                  # model runs per Paper notes run (each run time)
+# max_fails   = 3                   # failed runs before an item is tagged failed
+# max_paper_tokens = 24000          # paper text sent to the model; longer papers lose the reference list, then the tail
+# open_in = ""                      # none | default (the system's app for .md) | link; default: link when [folders] path is set (Settings → Notes folder)
+# open_link = ""                    # the link, with {file}, {path}, {folder}; empty = Obsidian, its vault found by itself
+# allow_write = true                # Key takeaways, topics and My notes can be edited in the app
+
+[jobs]
+# schedule = { fetch = ["08:00"] }  # daily run times (local), per job; the digest runs after each scheduled fetch
+# catch_up = true                   # a run missed while the app was off starts shortly after it comes back
+
+[llm]                               # the language model (Settings → Language model)
+mode = "local"                      # local (Ollama, LM Studio, ...) | api (a provider with a key) | cli (claude / codex / gemini with your login)
+base_url = "http://localhost:11434/v1"   # Ollama; LM Studio http://localhost:1234/v1; OpenRouter https://openrouter.ai/api/v1
+model    = "qwen3:14b"
+# api_key_env = "LITERATURESCOUT_LLM_KEY"   # api mode: NAME of the environment variable holding the key; otherwise the credential store
+# json_mode   = "auto"              # auto | schema | prompt
+# command   = "claude"              # cli mode: claude | codex | gemini | custom
+# cli_model = "sonnet"
+# context_tokens  = 32000           # usable window; sets how many papers go into one scoring call
+# timeout_seconds = 600
+
+[scout]
+# mode = "fetch"                    # fetch (feeds only) | embeddings (rank by the topics, no language model) | model (rank, then score)
+# pool_days = 90                    # days of fetched papers kept under <app_state>/pool
+# rubric = ""                       # the model's scoring instructions; empty = built from the topics (Settings → Interests)
+# rubric_file = ""                  # or a text file with them; at start its text becomes your own instructions in Settings → Interests (once)
+# contact_email = ""                # sent to Europe PMC, OpenAlex and Crossref as a polite identifier when looking up abstracts and DOIs
+# lookup_timeout = 10               # seconds per abstract or DOI look-up (feeds and publisher pages have their own 20)
+# lookup_skip_after = 3             # failures in a row before a look-up service is skipped for the rest of the run (0 = never)
+
+[embeddings]                        # the ranking (Settings → Ranking); the topics are in Settings → Interests
+mode = "off"                        # off | endpoint (an embedding model on a server: Ollama on this computer, or a cloud account) | local (in the app; needs the local-embeddings add-on)
+model = "qwen3-embedding:8b"        # endpoint: the server's model name; local: a Hugging Face id from the curated list
+# base_url = "http://localhost:11434/v1"  # endpoint: Ollama on this computer (the default), or a provider such as https://api.openai.com/v1
+# api_key_env = "LITERATURESCOUT_EMBED_KEY"  # endpoint: a cloud account's key; or store it in Settings → Ranking
+# device   = "auto"                 # local: auto | cpu | cuda
+top_n = 100                         # papers kept per day
+audit_sample = 5                    # papers below the line scored anyway, to show what the ranking misses (model mode)
+# protect_title_only = true         # a paper without an abstract is kept regardless
+# [[embeddings.themes]]             # one table per topic; or write them in Settings → Interests
+# name   = "Collective behaviour"
+# text   = "Collective motion, social contagion, self-organization, social networks ..."
+# weight = 1.0
+
+[email]                             # optional: the digest by e-mail (Settings → E-mail)
+enabled = false
+# provider = "gmail"                # gmail | outlook | smtp
+# host = "smtp.gmail.com"
+# port = 465
+# security = "ssl"                  # ssl | starttls | none
+# username = ""                     # the sending account (Gmail: with an app password)
+# from_address = ""
+# password_env = "GMAIL_APP_PASSWORD"   # NAME of the env var; otherwise the credential store
+# recipients = []                   # empty = the username
+# daily = true                      # after each digest
+# weekly_day = ""                   # "" = off, else mon..sun
+# weekly_days = 7
+# weekly_time = "08:30"
+
+[autocommit]                        # optional: commit the digests and notes folders to git and push (Settings → Autocommit)
+enabled = false
+# repo = ""                         # repository root; empty = the repository containing the notes folder
+# paths = []                        # relative to the repo; empty = the digests and notes folders
+# branch = "main"
+# push = true
+# remote = "origin"
+# message_prefix = "Auto"
+
+[papers]                            # how the Papers list shows tags (Settings → General)
+# stars = false                     # true: Zotero tags made of ⭐ are a rating
+# tags  = "both"                    # topics | both
+# hidden_zotero_tags = ["claude"]   # housekeeping tags never shown; the workflow tags above are always hidden
+
+[logs]                              # file names under <local>/logs
+# fetch      = "fetch.log"
+# digest     = "digest.log"
+# scout      = "scout.log"          # the older combined job's log, read as Fetch feeds history
+# papernotes = "papernotes.log"
+# autocommit = "autocommit.log"

@@ -1,0 +1,111 @@
+# The built-in example of Settings → General → Import and export.
+# Interests, screening criteria and prompts of a researcher in animal behaviour; take only the parts you want.
+name = "Social insects"
+field = "Animal behaviour"
+description = "Settings for a researcher interested in collective behaviour, social insects, division of labour and automated behavioural quantification."
+credit = "Shared by Ebi Antony George"
+starting_tags = ["collective-behaviour", "collective-motion", "social-contagion", "self-organisation", "social-networks", "network-analysis", "social-immunity", "information-transfer", "division-of-labour", "task-allocation", "threshold-models", "castes", "automated-tracking", "computer-vision", "machine-learning", "movement-analysis", "modelling", "social-learning", "animal-cognition", "group-conflict", "policing", "pheromones", "chemical-communication", "cuticular-hydrocarbons", "recruitment", "genomics", "ants", "bees", "wasps", "termites", "social-evolution", "kin-selection", "cooperation"]
+screening_instructions = """
+Score every paper 1-10 on how well it matches this research profile:
+1. **Collective behaviour & social dynamics**: collective motion/behaviour, social/behavioural contagion, group regulation, self-organisation, social networks, network analysis across animals, social immunity, information transfer.
+2. **Division of labour & self-organisation**: response/threshold models, task specialisation/allocation, group-size thresholds, collective strategies, castes, age polyethism.
+3. **Methodological & computational advances**: automated tracking, behaviour quantification, computer vision, deep/machine learning, time-series/movement analysis, state-space models.
+4. **Cognition, learning & group conflict**: social learning, collective/animal cognition in groups, intra-group and reproductive conflict, policing.
+5. **Mechanisms of sociality**: pheromone signalling, alarm/rescue behaviour, genetic effects on behaviour, supergenes, cuticular hydrocarbons (CHCs), chemical communication, recruitment.
+6. **Target organisms**: primarily social insects (ants, bees, wasps, termites). Do NOT penalise studies on mammals, birds, or fish if they strongly address social networks, social learning, collective behaviour, or methodological advances.
+7. **Evolution & maintenance of sociality**: origins/evolution of social groups, comparative social evolution, evolutionary transitions, inclusive fitness, kin selection, ecological constraints, fitness benefits.
+"""
+scoring_prompt = """
+Below are {n} candidate papers, numbered. They have ALREADY been prefiltered by an embedding model, so treat them as a pre-screened shortlist, not raw noise. Each has a title, journal, and abstract; judge each paper on its abstract.
+
+Papers marked "(title only: no abstract available)" had no abstract from any source. Judge them from the title alone and lean toward inclusion when the title is plausibly on-topic; never invent an abstract.
+
+**Screening criteria.**
+{criteria}
+Because the list is already relevance-prefiltered, lean toward recall: when torn between two scores, choose the higher one.
+
+Scores: 7-10 = keep (shortlist), 5-6 = maybe (borderline), 1-4 = drop.
+
+**For every paper** return one object with these four fields:
+- "id": the paper's number as given in square brackets;
+- "score": an integer from 1 to 10;
+- "tags": 2 or 3 broad topic tags, lowercase and hyphenated (division-of-labour), British spelling, without the # sign. Prefer these: {tag_list}. Add another tag in the same style only when none of them fits. Never use words from the title as tags.
+- "relevance": your own sentences about THIS paper. Shortlist (7-10): one or two sentences on specifically why it matches the profile. Borderline (5-6): two or three sentences on what is promising and what held it back. Drop (1-4): one short sentence on why it is off-topic.
+
+Example of one object, for an invented paper on nest-site choice in a stingless bee (write your own sentences about each real paper; never copy its title or abstract into "relevance"):
+{{"id": 3, "score": 8, "tags": ["collective-behaviour", "recruitment", "bees"], "relevance": "It tests how scouts recruit nestmates to competing nest sites and whether a quorum ends the decision, a core question in collective decision-making. Directly on social insects."}}
+
+Return every id exactly once, in a JSON object {{"papers": [...]}}. Do not add text outside the JSON.
+
+{papers}
+"""
+note_prompt = """
+Write the note for the paper below. Read all of it before answering: main text, figure and table legends, and the reference list if present. Zotero metadata (may be empty):
+
+{metadata}
+
+The note has two parts.
+
+Part 1, "What the paper reports", is a faithful record of the paper. Paraphrase the authors and attribute their conclusions ("The authors conclude..."). Add no judgement: no words like rigorous, robust, convincing, elegant, weak or limited. Report numbers as the paper gives them, with n and statistics in parentheses after the finding. Part 1 is read at a glance: respect the length limits.
+
+Part 2, "Critical assessment", is a science check of that record: can the methods answer the aims, do the results follow from the methods, do the inferences follow from the results. Every point rests on what the paper says, shows or omits, and names the exact place (section, figure, table, model). General methodological knowledge may be used. Do not judge novelty, importance, writing quality, figure design, typos, data availability or journal fit, and do not recompute anything.
+
+Fields:
+- "tags": 4 to 5 scientific concept tags, lowercase and hyphenated (division-of-labour, cuticular-hydrocarbons). No author names, years, journals or filler like "research". Reuse a Zotero tag from the metadata when it fits. British spelling. Topics already used in this researcher's notes, most used first with the number of notes: {topics}. Reuse one of these whenever it fits, spelled exactly as listed; coin a new tag in the same style only when none fits.
+- "meta": fill ONLY when the Zotero metadata above is empty, from the paper's first page; otherwise leave every field empty.
+- "key_takeaways": 3 or 4 one-line bullets: the question, system and approach; the authors' main claim; their second claim; optionally a third. Faithful, no evaluation.
+- "synthesis": the authors' conclusions and how they connect, attributed to them. At most 120 words.
+- "hypothesis": the stated aims, hypotheses and the gap they address. At most 60 words.
+- "foundational_evidence": the prior work or logic the authors use to justify the hypothesis. At most 60 words.
+- "results": at most 6 findings, each a short label and one line with effect size, n and statistic as reported; group related results into one entry. "source" is "text" when a sentence of the main text reports the finding, "table" or "figure" when only a table or figure does, "none" when the paper does not state it directly. With "text", "quote" is the sentence that reports it, copied exactly as printed: one or two consecutive sentences of the main text, no ellipses, no paraphrase. A script finds the quote in the PDF and shows it under the finding. "page" is the number in its [page N] marker. Otherwise "quote" is "" and "page" is 0.
+- "methods": "species_model", "sample_size" (colonies / groups / individuals, as reported), "setup", "observation_type" (manual / video / automated tracking / other), "sampling_effort" (total duration, frequency), and "summary": the design as one prose paragraph of at most 200 words: treatments, controls, measurements and analyses. For a model or theory paper the details describe the model (type, agents or units, key parameters, simulation effort); for a review, species_model is "Not applicable (review)" plus the scope.
+- "methods_assessment": "implicit_aims" (an aim the design assumes but does not state; empty if none), "items" (one per major method or design choice: which aim it serves and whether it can answer it, assumptions and whether the data meet them, missing controls and confounds, unit of replication and pseudoreplication; about 10 items at most), "statistics" (suitability of tests or models, random effects, multiple comparisons, smaller analytical points, in one entry), "sound" (what is well designed, one or two lines), "verdict" (one sentence: can the methods answer the aims?).
+- "results_against_methods": mismatches between methods and results or between text, tables and figures (direction, size, n, which model or panel); displayed results, especially null or contradictory ones, that the text skips. An empty list means none were found. For a review: one entry "Not applicable (review)."
+- "inferences": one entry per major claim in the abstract, results and discussion: "claim" (short), "rests_on" (Fig. X / Table Y / section), "verdict" one of justified, overstated, unsupported, contradicted, "reasoning" (one line), and "quote" and "page": the sentence where the authors make the claim, copied exactly in the same way, or "" and 0 when the authors do not state it themselves. Watch for causal claims from correlational designs, generalisation beyond the species or conditions tested, mechanisms asserted but not measured, alternatives the data cannot exclude. Then "verdict": one sentence.
+- "key_issues": 2 to 5 issues ranked by how much they affect the conclusions. Each has either "fix" (what a revision of this paper could do) or "not_correctable" true with "new_study" (what a new study would need), never both.
+- "open_questions": 2 to 3 unresolved questions raised or implied by the discussion, plus any direct follow-up relevant to social-insect or collective-behaviour research.
+- "keywords": 4 to 5 entries: a general, reusable concept name in Title Case and British spelling (other notes link to it) and one sentence on how this paper advances, challenges or uses it. Reuse a name from this list when it fits, spelled exactly: {concepts}
+- "citations": 2 to 3 references cited in the Introduction or Discussion that are foundational to the study's framework or outlook, each present in the reference list, not Methods-only. "citekey" is built from the reference, lowercase, accents removed, surname parts joined: one author lastname_year (seeley_1995); two lastname1.lastname2_year (beshers.fewell_2001); three or more lastname1.etal_year (oxley.etal_2014). Plus one sentence on the reference's role. Also copy the reference off the reference list, so it can be found in the reader's library: "authors" as the paper cites it in the text (Seeley; Beshers and Fewell; Oxley et al.), "year", "title" exactly as printed there, and "doi" as printed there, or "" when it has none.
+- "passages": 12 to 20 passages to highlight in the PDF. A script finds each quote in the PDF text, so "quote" must be copied exactly as printed: one sentence or clause of 10 to 50 words from the main text, never from figures, tables, captions, headers, footers or equations, and never from the acknowledgements, funding, data availability, ethics, author contributions or AI-use statements, which are not science. Never spanning two pages, no ellipses, no paraphrase. "page" is the number in the [page N] marker above the text. "category" is one of main (main ideas and conclusions), question (questions, hypotheses, the gap), result, important (background, context, claims worth remembering), caveat (weaknesses, limitations, assumptions that matter), definition, future (future directions), method. "comment": at most 20 words in your own words on why it matters to this reader. Spread the passages through the paper; always include some method, result and caveat passages.
+
+Writing: short, dense bullets; density over length, but never drop a mechanism or logical step. Confident, declarative statements without overclaiming. No em dashes. Key numbers and statistics in parentheses after the finding. No anthropomorphic phrasing for animal behaviour. British spelling in the text, tags and concept names (behaviour, colour). Keep the paper's defined terms exactly as the authors use them.
+
+The paper:
+
+{paper}
+"""
+
+[[interests]]
+name = "Collective behaviour and social dynamics"
+text = "Collective motion and collective behaviour, social and behavioural contagion, group regulation, self-organisation, social networks and network analysis across animals, social immunity, information transfer in groups."
+weight = 1.0
+
+[[interests]]
+name = "Division of labour and self-organisation"
+text = "Division of labour, response-threshold models, task specialisation and task allocation, group-size thresholds, collective strategies, castes, age polyethism."
+weight = 1.0
+
+[[interests]]
+name = "Methods and computation"
+text = "Automated tracking, behaviour quantification, computer vision, deep learning and machine learning for animal behaviour, time-series and movement analysis, state-space models."
+weight = 1.0
+
+[[interests]]
+name = "Cognition, learning and conflict"
+text = "Social learning, collective and animal cognition in groups, intra-group and reproductive conflict, policing."
+weight = 1.0
+
+[[interests]]
+name = "Mechanisms of sociality"
+text = "Pheromone signalling, alarm and rescue behaviour, genetic effects on behaviour, supergenes, cuticular hydrocarbons, chemical communication, recruitment."
+weight = 1.0
+
+[[interests]]
+name = "Social insects"
+text = "Social insects: ants, bees, wasps and termites; colony organisation, foraging, nest building and communication in eusocial insects."
+weight = 0.9
+
+[[interests]]
+name = "Evolution and maintenance of sociality"
+text = "Origins and evolution of social groups, comparative social evolution, major evolutionary transitions, inclusive fitness, kin selection, ecological constraints and fitness benefits of group living."
+weight = 1.0

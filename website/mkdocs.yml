@@ -1,0 +1,45 @@
+# The website's settings. The pages and the navigation come from build.py (README.md and docs/help.md).
+site_name: LiteratureScout
+site_url: https://ebiag.github.io/literaturescout/
+site_description: Reads your journal feeds every day, ranks the new papers by fit to your interests and writes notes from their PDFs. Free and open source, and runs on your own computer.
+site_author: Ebi Antony George
+repo_url: https://github.com/EbiAG/literaturescout
+repo_name: EbiAG/literaturescout
+edit_uri: ""
+copyright: Copyright &copy; 2026 Ebi Antony George · <a href="https://github.com/EbiAG/literaturescout/blob/main/LICENSE">AGPL-3.0-or-later</a>
+
+theme:
+  name: material
+  font: false               # IBM Plex from assets/fonts, so a visit asks no font service
+  logo: assets/logo-mark.svg
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: { icon: material/weather-night, name: Dark }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: { icon: material/weather-sunny, name: Light }
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.footer
+    - navigation.top
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+
+extra_css:
+  - assets/site.css
+
+markdown_extensions:
+  - toc: { permalink: true }
+  - tables
+  - attr_list
+  - md_in_html
+  - admonition
+  - pymdownx.superfences
+  - pymdownx.highlight: { anchor_linenums: false }
+
+plugins:
+  - search

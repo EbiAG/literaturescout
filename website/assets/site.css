@@ -1,0 +1,115 @@
+/* The app's look ("Ledger", frontend/DESIGN.md): IBM Plex, one blue, a white header with a rule under it. */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-style: italic; font-display: swap; src: url("fonts/ibm-plex-sans-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url("fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-style: normal; font-display: swap; src: url("fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-style: normal; font-display: swap; src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+
+:root {
+  --md-text-font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --md-code-font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #FFFFFF;
+  --md-primary-fg-color--light: #FFFFFF;
+  --md-primary-fg-color--dark: #FFFFFF;
+  --md-primary-bg-color: #16202A;
+  --md-primary-bg-color--light: #5A6672;
+  --md-accent-fg-color: #1A3F82;
+  --md-accent-fg-color--transparent: #E4ECF9;
+  --md-default-fg-color: #16202A;
+  --md-default-fg-color--light: #3E4A55;
+  --md-default-fg-color--lighter: #5A6672;
+  --md-default-fg-color--lightest: #D5DBE1;
+  --md-typeset-color: #16202A;
+  --md-typeset-a-color: #1F4FA3;
+  --md-code-bg-color: #F3F5F7;
+  --md-code-fg-color: #16202A;
+  --md-footer-bg-color: #F3F5F7;
+  --md-footer-bg-color--dark: #ECEFF2;
+  --md-footer-fg-color: #16202A;
+  --md-footer-fg-color--light: #3E4A55;
+  --md-footer-fg-color--lighter: #5A6672;
+  --site-rule: #D5DBE1;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 215;
+  --md-default-bg-color: #171C23;
+  --md-primary-fg-color: #1E242D;
+  --md-primary-fg-color--light: #1E242D;
+  --md-primary-fg-color--dark: #1E242D;
+  --md-primary-bg-color: #E3E8EE;
+  --md-primary-bg-color--light: #98A3AF;
+  --md-accent-fg-color: #C0D4FA;
+  --md-accent-fg-color--transparent: #233658;
+  --md-default-fg-color: #E3E8EE;
+  --md-default-fg-color--light: #BAC3CC;
+  --md-default-fg-color--lighter: #98A3AF;
+  --md-default-fg-color--lightest: #313945;
+  --md-typeset-color: #E3E8EE;
+  --md-typeset-a-color: #8FB3F7;
+  --md-code-bg-color: #1E242D;
+  --md-code-fg-color: #E3E8EE;
+  --md-footer-bg-color: #1E242D;
+  --md-footer-bg-color--dark: #171C23;
+  --md-footer-fg-color: #E3E8EE;
+  --md-footer-fg-color--light: #BAC3CC;
+  --md-footer-fg-color--lighter: #98A3AF;
+  --site-rule: #313945;
+}
+
+/* the logo mark is drawn for a light ground; the dark one for the dark theme */
+[data-md-color-scheme="slate"] .md-logo img { content: url("logo-mark-dark.svg"); }  /* the header and the phone menu's drawer */
+
+.md-header { box-shadow: none; border-bottom: 1px solid var(--site-rule); }
+.md-header[data-md-state="shadow"], .md-header--shadow { box-shadow: none; }
+.md-header__title { font-weight: 600; }
+.md-search__input { background-color: var(--md-code-bg-color); color: var(--md-default-fg-color); }
+.md-search__input::placeholder, .md-search__icon { color: var(--md-default-fg-color--lighter); }
+.md-footer-meta { border-top: 1px solid var(--site-rule); }
+
+.md-typeset { font-size: 0.8rem; line-height: 1.65; }
+.md-typeset h1 { font-weight: 600; color: var(--md-default-fg-color); letter-spacing: -0.01em; }
+.md-typeset h2 { font-weight: 600; }
+.md-typeset h3, .md-typeset h4 { font-weight: 600; }
+.md-typeset img { border: 1px solid var(--site-rule); border-radius: 4px; }
+.md-typeset img[src*="lockup-scout"] { border: none; margin: 0.4rem 0 1.2rem; }
+
+/* key names (<kbd>) as the app's buttons read: a small outlined label */
+.md-typeset kbd {
+  font-family: var(--md-text-font-family);
+  font-size: 0.85em;
+  padding: 0.05em 0.4em;
+  border-radius: 4px;
+  box-shadow: none;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  background: var(--md-code-bg-color);
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset table:not([class]) { font-size: 0.75rem; border: 1px solid var(--site-rule); box-shadow: none; }
+.md-typeset table:not([class]) th { background: var(--md-code-bg-color); font-weight: 600; }
+
+/* the site name is in the header already, so not again above the sidebar */
+@media screen and (min-width: 76.25em) { .md-nav--primary > .md-nav__title { display: none; } }
+
+/* options in a table break only at their spaces; the description keeps a readable width */
+.md-typeset table:not([class]) code { white-space: normal; word-break: normal; overflow-wrap: normal; }
+.md-typeset table:not([class]) td:last-child { min-width: 9em; }
+.md-typeset h1 img[src*="lockup-scout"] { margin: 0; }
+
+/* the pages of The tabs and Settings sit indented under their label, with a rule on the left */
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary .md-nav__item--section > .md-nav {
+    margin-left: 0.6rem;
+    padding-left: 0.2rem;
+    border-left: 1px solid var(--site-rule);
+  }
+}
+
+/* a page that hides its list of headings (build.py: fewer than three) shows no ≡ for it in the phone menu either */
+body:has(.md-sidebar--secondary[hidden]) .md-nav--primary label[for="__toc"] .md-nav__icon,
+body:has(.md-sidebar--secondary[hidden]) .md-nav--primary .md-nav--secondary { display: none; }

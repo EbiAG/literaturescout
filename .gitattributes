@@ -1,0 +1,4 @@
+# line endings: scripts and configs as written
+*.ps1  text eol=crlf
+*.sh   text eol=lf
+*.toml text eol=lf

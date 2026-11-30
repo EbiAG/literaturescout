@@ -1,0 +1,47 @@
+# docker compose -f docker/compose.yml up -d
+#
+# Two arrangements:
+#   default            the app alone; the language model is Ollama on the host
+#                      (host.docker.internal) or a cloud provider with a key
+#   --profile ollama   adds an Ollama sidecar (CPU); point base_url at http://ollama:11434/v1
+#
+# Secrets come from the environment or an .env file next to this file:
+#   ZOTERO_USER_ID, ZOTERO_API_KEY, LITERATURESCOUT_LLM_KEY, GMAIL_APP_PASSWORD
+# They are read by name; nothing is written into the image or the volumes.
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      # args: { EXTRAS: local-embeddings }   # torch + sentence-transformers for local embeddings (CPU)
+    image: literaturescout
+    container_name: literaturescout
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14242:14242"        # the app has no login: keep it on this machine
+    volumes:
+      - ./config:/config             # config.toml (created on first start)
+      - literaturescout-data:/data      # settings overlay, data (notes, digests, feeds), logs, state, models
+      # - /path/to/your/notes:/notes # then set [notes] folder = "/notes" in config.toml
+    environment:
+      ZOTERO_USER_ID: ${ZOTERO_USER_ID:-}
+      ZOTERO_API_KEY: ${ZOTERO_API_KEY:-}
+      LITERATURESCOUT_LLM_KEY: ${LITERATURESCOUT_LLM_KEY:-}
+      LITERATURESCOUT_EMBED_KEY: ${LITERATURESCOUT_EMBED_KEY:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach Ollama running on the host (Linux)
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    container_name: literaturescout-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    # after `up`: docker exec literaturescout-ollama ollama pull qwen3:8b && docker exec literaturescout-ollama ollama pull nomic-embed-text
+
+volumes:
+  literaturescout-data:
+  ollama-models:
