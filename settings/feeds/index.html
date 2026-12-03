@@ -1083,13 +1083,17 @@ has a feed for each subject, such as Animal behaviour:
 <code>https://www.nature.com/subjects/animal-behaviour.rss</code>. For a feed from a
 PubMed search, narrow the search so that it finds fewer papers a day.</p>
 <p><strong>Add a feed</strong>
-Click <kbd>Add feed</kbd>, paste a journal's web page or feed address, and
+Click <kbd>Add feed</kbd>, paste a journal's web page, feed address or ISSN, and
 click <kbd>Find feed</kbd>. The app lists the feeds it finds at that
 address, with their titles, number of entries and newest entry. Pick one,
 choose a <kbd>Section</kbd>, and click <kbd>Add</kbd>.</p>
 <ul>
-<li>Some publishers block automated readers, which shows as HTTP 403. Their
-  feeds won't work from your computer, and the panel says so.</li>
+<li>Some publishers block apps that fetch feeds automatically. Fetch feeds
+  then shows an HTTP 403 error for the feed. You can fetch papers from such
+  a journal through Crossref, which registers paper DOIs. Click
+  <kbd>Add feed</kbd> and paste the journal's ISSN. The first time, Fetch
+  feeds collects the papers of the last 60 days. After that, each run
+  collects all papers that are new since the one before.</li>
 <li>For a PubMed search, click Create RSS under the search box on PubMed,
   and paste the address it gives you.</li>
 </ul>
