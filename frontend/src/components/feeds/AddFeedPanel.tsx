@@ -4,7 +4,7 @@ import { CollapsibleButton } from "@/components/Collapsible";
 import { inputClass, selectClass } from "@/components/Form";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { Working } from "@/components/Working";
-import { type FeedCandidate, useDiscover, useFeedEdit } from "@/lib/feeds";
+import { type FeedCandidate, crossrefIssn, feedAddress, useDiscover, useFeedEdit } from "@/lib/feeds";
 import { formatStamp, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -67,13 +67,13 @@ export function AddFeedPanel({ sections, onClose }: { sections: string[]; onClos
       <SectionHeader title="Add feed" />
       <div className="flex flex-wrap gap-3 items-end">
         <label className="block flex-1 min-w-64">
-          <span className="block text-label text-muted-foreground mb-1">Feed address, or the journal's web page</span>
+          <span className="block text-label text-muted-foreground mb-1">Feed address, the journal's web page, or its ISSN</span>
           <input
-            type="url"
+            type="text"
             inputMode="url"
             autoFocus
             className={cn(fieldClass, "font-mono text-mono-small")}
-            placeholder="https://www.nature.com/ncomms or https://journal.example.org/rss"
+            placeholder="https://www.nature.com/ncomms, or an ISSN such as 1545-2069"
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
@@ -130,7 +130,8 @@ export function AddFeedPanel({ sections, onClose }: { sections: string[]; onClos
       </div>
       {feedUrl && r?.kind !== "feed" ? (
         <p className="text-label text-muted-foreground">
-          Adding <code className="font-mono text-mono-small text-ink-2 break-all">{feedUrl}</code>
+          Adding{" "}
+          {crossrefIssn(feedUrl) ? <span className="text-ink-2">{feedAddress(feedUrl)}</span> : <code className="font-mono text-mono-small text-ink-2 break-all">{feedUrl}</code>}
         </p>
       ) : null}
       {add.isError ? <p className="text-label text-danger">{(add.error as Error).message}</p> : null}
@@ -150,7 +151,9 @@ function Results({ r, picked, onPick }: { r: import("@/lib/feeds").DiscoveryResu
         ? `The page answered HTTP ${r.status}.`
         : r.kind === "error"
           ? "The page could not be reached."
-          : good.length
+          : r.kind === "issn" && !good.length
+            ? "Crossref has no journal with this ISSN."
+            : good.length
             ? `${good.length === 1 ? "One feed" : `${good.length} feeds`} found for ${r.page_title ? `“${r.page_title}”` : "this page"}.`
             : `No working feed found for ${r.page_title ? `“${r.page_title}”` : "this page"}.`;
 
@@ -190,6 +193,7 @@ function Results({ r, picked, onPick }: { r: import("@/lib/feeds").DiscoveryResu
 
 function CandidateRow({ c, picked, onPick, single }: { c: FeedCandidate; picked: boolean; onPick: () => void; single: boolean }) {
   const t = c.test!;
+  if (c.source === "crossref") return <CrossrefRow c={c} picked={picked} onPick={onPick} single={single} />;
   return (
     <li>
       <label className={cn("flex items-start gap-2.5 rounded-md px-2 py-1.5 cursor-pointer", picked ? "bg-surface ring-1 ring-link" : "hover:bg-surface")}>
@@ -203,6 +207,29 @@ function CandidateRow({ c, picked, onPick, single }: { c: FeedCandidate; picked:
             {t.newest ? <span>newest {formatStamp(t.newest)}</span> : null}
           </span>
           <code className="block font-mono text-mono-small text-muted-foreground break-all">{c.url}</code>
+          {t.sample_titles.length ? (
+            <span className="block mt-0.5 text-label text-ink-2 truncate" title={t.sample_titles.join(" · ")}>
+              {t.sample_titles.slice(0, 2).join(" · ")}
+            </span>
+          ) : null}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+/** A journal through Crossref: its name and its papers of the last 60 days (the first fetch). */
+function CrossrefRow({ c, picked, onPick, single }: { c: FeedCandidate; picked: boolean; onPick: () => void; single: boolean }) {
+  const t = c.test!;
+  return (
+    <li>
+      <label className={cn("flex items-start gap-2.5 rounded-md px-2 py-1.5 cursor-pointer", picked ? "bg-surface ring-1 ring-link" : "hover:bg-surface")}>
+        {!single ? <input type="radio" name="feed-candidate" checked={picked} onChange={onPick} className="mt-1 accent-[color:var(--color-link)]" /> : null}
+        <span className="min-w-0 flex-1">
+          <span className="block text-body text-ink font-medium truncate" title={t.title ?? c.url}>
+            Crossref: {t.title ?? feedAddress(c.url)}
+          </span>
+          <span className="block text-label text-ink-2 tabular">{plural(t.entries, "paper")} in the last 60 days.</span>
           {t.sample_titles.length ? (
             <span className="block mt-0.5 text-label text-ink-2 truncate" title={t.sample_titles.join(" · ")}>
               {t.sample_titles.slice(0, 2).join(" · ")}

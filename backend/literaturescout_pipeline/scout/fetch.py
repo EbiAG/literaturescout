@@ -32,6 +32,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import crossref_feed
+
 Log = Callable[[str], None]
 
 EUROPE_PMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
@@ -320,22 +322,41 @@ def fetch(settings: FetchSettings, get=None, get_json=None, log: Log = lambda s:
         row = FeedRow(url=url)
         t0 = time.monotonic()
         try:
-            resp = get(url, timeout=settings.timeout)
-            row.status = int(getattr(resp, "status_code", 0) or 0)
+            crossref = crossref_feed.is_feed(url)
+            items: list = []
+            resp_headers = None
+            if crossref:
+                # a journal followed by its ISSN: Crossref's works since the last good fetch
+                since, rows = crossref_feed.window(state.get(url), now.date())
+                try:
+                    title, items, _total = crossref_feed.fetch(get_json, url, since, rows, contact_headers(settings), settings.timeout)
+                    row.status = 200
+                    log(f"  [crossref] {url}: {len(items)} paper(s) registered since {since.isoformat()}")
+                except Exception as e:
+                    status = getattr(getattr(e, "response", None), "status_code", None)
+                    if not status:
+                        raise
+                    row.status, title = int(status), None
+            else:
+                resp = get(url, timeout=settings.timeout)
+                row.status = int(getattr(resp, "status_code", 0) or 0)
+                if row.status == 200:
+                    feed = feedparser.parse(resp.content)
+                    items, title = feed.entries, feed.feed.get("title")
+                    resp_headers = getattr(resp, "headers", None)
             if row.status != 200:
                 row.error = f"HTTP {row.status}"
                 log(f"  [!] HTTP Error {row.status}: server blocked or failed. {url}")
             else:
-                feed = feedparser.parse(resp.content)
-                row.entries = len(feed.entries)
-                row.title = feed.feed.get("title") or None
-                if not feed.entries:
+                row.entries = len(items)
+                row.title = title or None
+                if not items and not crossref:  # a quiet day for a Crossref feed is no fault
                     row.error = "0 entries"
                     log(f"  [!] Warning: reached the URL, but the feed has 0 entries. {url}")
                 journal = row.title or "Unknown Journal"
                 before = checks.read_before(state, url)
                 considered = known = 0
-                for entry in feed.entries:
+                for entry in items:
                     p = entry_paper(entry, url, journal)
                     if p is None:
                         continue
@@ -350,8 +371,9 @@ def fetch(settings: FetchSettings, get=None, get_json=None, log: Log = lambda s:
                         seen_titles.add(tnorm)
                     result.papers.append(p)
                     row.new += 1
-                rec = checks.note_read(state, url, today, getattr(resp, "headers", None))
-                if before and considered >= checks.MISSING_MIN and not known:
+                rec = checks.note_read(state, url, today, resp_headers)
+                # a Crossref fetch asks for everything since the last one, so nothing drops off
+                if not crossref and before and considered >= checks.MISSING_MIN and not known:
                     checks.note_missing(rec, at, considered)
         except Exception as e:  # noqa: BLE001 - one bad feed must not stop the run
             row.error = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
@@ -507,6 +529,11 @@ def _default_get_json(url: str, params: dict | None = None, headers: dict | None
     r = requests.get(url, params=params, headers=headers, timeout=timeout)
     r.raise_for_status()
     return r.json()
+
+
+def contact_headers(settings: FetchSettings) -> dict:
+    """The User-Agent for the lookup services (Crossref's polite pool)."""
+    return {"User-Agent": f"LiteratureScout (mailto:{settings.contact_email})" if settings.contact_email else "LiteratureScout"}
 
 
 def crossref_pii_lookup(pii: str, get_json, settings: FetchSettings, log: Log, health: SourceHealth | None = None) -> str | None:

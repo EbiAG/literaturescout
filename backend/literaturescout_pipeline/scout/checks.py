@@ -107,7 +107,12 @@ def note_run(state: dict, url: str, day: str, new: int, entries: int) -> None:
 
 
 def kind(state: dict, url: str, today: str) -> str | None:
-    """"new", "busy" or None: whether the hourly checks read this feed."""
+    """"new", "busy" or None: whether the hourly checks read this feed.
+    Never a Crossref feed: each fetch asks for everything since the last one."""
+    from .crossref_feed import is_feed
+
+    if is_feed(url):
+        return None
     rec = state.get(url)
     if not isinstance(rec, dict) or not rec.get("first_seen"):
         return "new"

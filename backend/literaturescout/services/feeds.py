@@ -19,6 +19,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
+from literaturescout_pipeline.scout import crossref_feed
+
 from ..config import Config
 from ..parsers.feed_list import IMPLICIT_SECTION, URL_RE, FeedListDoc
 from .runs import RunsService, run_note
@@ -471,6 +473,8 @@ class FeedService:
         t0 = time.time()
         if not URL_RE.match(url):
             return TestFetchResult(url=url, ok=False, status=0, error="Not an http(s) URL", seconds=0.0)
+        if crossref_feed.is_feed(url):
+            return self._test_crossref(url, timeout, t0)
         try:
             import cloudscraper
             import feedparser
@@ -513,11 +517,48 @@ class FeedService:
         except Exception as e:  # noqa: BLE001 - any network or parse error is a result, not a crash
             return TestFetchResult(url=url, ok=False, status=0, error=str(e)[:300], seconds=round(time.time() - t0, 2))
 
+    def _test_crossref(self, url: str, timeout: int, t0: float) -> TestFetchResult:
+        """A Crossref feed's first fetch: the journal's name and its papers of the
+        last 60 days. `entries` is how many; a quiet journal is still a good feed."""
+        from datetime import date
+
+        import requests
+
+        email = self.config.scout.contact_email
+        headers = {"User-Agent": f"LiteratureScout (mailto:{email})" if email else "LiteratureScout"}
+
+        def get_json(u: str, params: dict | None = None, headers: dict | None = None, timeout: int = 20) -> dict:
+            r = requests.get(u, params=params, headers=headers, timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+
+        since, _ = crossref_feed.window(None, date.today())
+        try:
+            title, items, total = crossref_feed.fetch(get_json, url, since, 3, headers, timeout)
+        except Exception as e:  # noqa: BLE001 - an answer is a result, not a crash
+            status = getattr(getattr(e, "response", None), "status_code", None) or 0
+            error = "Crossref has no journal with this ISSN." if status == 404 else (f"HTTP {status}" if status else str(e)[:300])
+            return TestFetchResult(url=url, ok=False, status=status, error=error, seconds=round(time.time() - t0, 2))
+        if not title:
+            return TestFetchResult(url=url, ok=False, status=200, error="Crossref has no journal with this ISSN.", seconds=round(time.time() - t0, 2))
+        return TestFetchResult(
+            url=url,
+            ok=True,
+            status=200,
+            title=title,
+            entries=total,
+            newest=items[0]["created"] if items else None,
+            sample_titles=[e["title"] for e in items[:3]],
+            seconds=round(time.time() - t0, 2),
+        )
+
 
 # ---- helpers -----------------------------------------------------------------
 def name_from_url(url: str) -> str:
     """Readable fallback: host without www, plus the most telling path part."""
     parts = urlsplit(url)
+    if label := crossref_feed.label(url):
+        return label
     host = parts.netloc.lower().removeprefix("www.")
     path = parts.path.rstrip("/")
     tail = path.rsplit("/", 1)[-1] if path else ""

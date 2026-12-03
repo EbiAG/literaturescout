@@ -8,6 +8,9 @@ could mean.
 3. Publisher URL templates keyed by host, with the journal slug, id or
    ISSN taken from the URL or the page.
 4. A few generic guesses (`/feed`, `/rss`, `/feed.xml`, ...).
+5. A Crossref feed by the journal's ISSN, when the user pastes an ISSN, or
+   when the page gives one and none of the publisher's feeds answered
+   (publishers that block apps that fetch feeds, such as Annual Reviews).
 
 Every candidate is test-fetched (the same fetch the scout does) so the user
 picks from feeds that answered, with title and entry count. Network access
@@ -26,6 +29,8 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from pydantic import BaseModel
+
+from literaturescout_pipeline.scout import crossref_feed
 
 from .feeds import TestFetchResult
 
@@ -53,11 +58,13 @@ Getter = Callable[[str], Fetched]
 Tester = Callable[[str], TestFetchResult]
 IssnLookup = Callable[[str], list[tuple[str, list[str]]]]  # query -> [(journal title, [ISSNs])]
 ISSN_HOSTS = ("sciencedirect.com",)  # feeds keyed by ISSN; the page often refuses scripted clients
+BLOCK_CODES = (403, 429, 503)  # how a site that blocks apps answers
+BLOCKED_NOTE = "This site blocks automated fetches. To fetch papers from this journal, paste its ISSN. You'll find it on the journal's web page, usually under About."
 
 
 class Candidate(BaseModel):
     url: str
-    source: str  # direct | link | anchor | template | guess
+    source: str  # direct | link | anchor | template | guess | crossref
     label: str | None = None  # the link's title, or the template's publisher name
     test: TestFetchResult | None = None
 
@@ -69,7 +76,7 @@ class Candidate(BaseModel):
 class DiscoveryResult(BaseModel):
     input: str
     url: str  # the URL as fetched (scheme added)
-    kind: str  # feed | page | blocked | error
+    kind: str  # feed | page | blocked | error | issn (the input was an ISSN)
     status: int
     page_title: str | None = None
     issns: list[str] = []
@@ -82,6 +89,10 @@ class DiscoveryResult(BaseModel):
 def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, workers: int = 4, lookup_issns: IssnLookup | None = None) -> DiscoveryResult:
     t0 = time.time()
     raw = url.strip()
+    if issn := crossref_feed.normal_issn(raw):
+        cands = _tested([_crossref_candidate(issn)], test, 1, 1)
+        title = cands[0].test.title if cands and cands[0].ok and cands[0].test else None
+        return DiscoveryResult(input=raw, url=crossref_feed.feed_url(issn), kind="issn", status=200, page_title=title, issns=[issn], candidates=cands, seconds=_since(t0))
     url = raw if re.match(r"^https?://", raw, re.IGNORECASE) else f"https://{raw}"
     host = _host(url)
     note = _host_note(host)
@@ -95,8 +106,9 @@ def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, w
     if page.status != 200:
         issns, title = _issns_from_lookup(url, [], lookup_issns)
         cands = _tested(_dedupe(templates_for(url, issns)), test, limit, workers)
+        cands = _with_crossref(cands, issns, test)
         kind = "page" if any(c.ok for c in cands) else "blocked"
-        why = f"The page answered HTTP {page.status}" + (": the publisher blocks scripted clients, so its feeds will fail from this machine too." if page.status in (403, 429, 503) else ".")
+        why = BLOCKED_NOTE if page.status in BLOCK_CODES else f"The page answered HTTP {page.status}."
         if kind == "page":
             why = f"The page answered HTTP {page.status}, but a feed for it answered."
         return DiscoveryResult(input=raw, url=url, kind=kind, status=page.status, page_title=title, issns=issns, candidates=cands, note=note or why, seconds=_since(t0))
@@ -117,6 +129,9 @@ def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, w
     cands += [Candidate(url=h, source="anchor", label=t) for h, t in parsed.anchors]
     cands += guesses_for(url)
     cands = _tested(_dedupe(cands), test, limit, workers)
+    cands = _with_crossref(cands, issns, test)
+    if not note and not any(c.ok for c in cands) and any(c.test and c.test.status in BLOCK_CODES for c in cands):
+        note = BLOCKED_NOTE
     if not cands and not note:
         note = "No feed link on this page and no known pattern for this publisher. Look for an RSS icon on the journal's site, or paste the feed address directly."
     return DiscoveryResult(input=raw, url=url, kind="page", status=200, page_title=parsed.title, issns=issns, candidates=cands, note=note, seconds=_since(t0))
@@ -311,6 +326,23 @@ def templates_for(url: str, issns: list[str]) -> list[Candidate]:
     return out
 
 
+def _crossref_candidate(issn: str) -> Candidate:
+    return Candidate(url=crossref_feed.feed_url(issn), source="crossref", label="Crossref")
+
+
+def _with_crossref(cands: list[Candidate], issns: list[str], test: Tester) -> list[Candidate]:
+    """When none of the publisher's feeds answered: the journal through Crossref,
+    by the page's ISSN (print and online ISSN name the same journal, so the
+    first that Crossref knows). Only a Crossref feed that answered is added."""
+    if not issns or any(c.ok for c in cands):
+        return cands
+    for issn in issns[:2]:
+        tried = _tested([_crossref_candidate(issn)], test, 1, 1)
+        if tried and tried[0].ok:
+            return tried + cands
+    return cands
+
+
 def _wiley_issn(jid: str) -> str:
     """Wiley feed paths take the ISSN with its hyphen (1365-2656); journal ids on
     the site drop it (13652656)."""
@@ -371,7 +403,7 @@ def _tested(cands: list[Candidate], test: Tester, limit: int, workers: int) -> l
         results = list(pool.map(lambda c: _safe_test(test, c.url), chosen))
     for c, r in zip(chosen, results, strict=False):
         c.test = r
-    order = {"direct": 0, "link": 1, "template": 2, "anchor": 3, "guess": 4}
+    order = {"direct": 0, "link": 1, "template": 2, "anchor": 3, "guess": 4, "crossref": 5}
     chosen.sort(key=lambda c: (0 if c.ok else 1, -(c.test.entries if c.test else 0), order.get(c.source, 9)))
     # guesses are a fallback: once a linked or templated feed answered they only repeat it
     if any(c.ok and c.source != "guess" for c in chosen):

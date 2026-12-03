@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Switch, inputClass, selectClass } from "@/components/Form";
 import { TableRow } from "@/components/layout/Table";
-import { HOURLY_WHY, missingLine, type FeedRow } from "@/lib/feeds";
+import { HOURLY_WHY, crossrefIssn, feedAddress, missingLine, type FeedRow } from "@/lib/feeds";
 import { formatStamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +42,8 @@ export function FeedRowItem({
   const [draftSection, setDraftSection] = useState(feed.section);
   const [newSection, setNewSection] = useState("");
   const failing = !feed.paused && feed.in_report && !feed.ok;
-  const host = feed.url.replace(/^https?:\/\/(www\.)?/, "");
+  const host = feedAddress(feed.url);
+  const viaCrossref = crossrefIssn(feed.url) !== null;
 
   const numbers = feed.paused || !feed.in_report ? null : { entries: feed.entries ?? 0, new: feed.new ?? 0 };
   // Last OK (F13): "never" = fetched but never worked; "not fetched yet" = added after the last run
@@ -166,7 +167,7 @@ export function FeedRowItem({
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
         {feed.paused ? <span className="shrink-0 text-label text-muted-foreground">Paused</span> : null}
-        <span className="font-mono text-mono-small text-muted-foreground truncate" title={feed.url}>
+        <span className={cn(viaCrossref ? "text-label" : "font-mono text-mono-small", "text-muted-foreground truncate")} title={feed.url}>
           {host}
         </span>
         {/* a phone has no New column: the count goes after the address */}

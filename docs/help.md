@@ -51,7 +51,7 @@ After that, Home shows the same steps until everything is set up. Each step
 links to its page. The steps you see depend on the modules you chose:
 
 1. **Feeds** (Settings → Feeds): click <kbd>Add feed</kbd>, paste a
-   journal's web address and pick one of the feeds it finds.
+   journal's web address or ISSN and pick one of the feeds it finds.
 2. **Interests** (Settings → Interests), for a digest: add your research
    interests, a sentence or two each. The app uses them to rank and screen
    the papers for the daily digest.
@@ -111,7 +111,7 @@ Home shows how the latest runs went and what came in.
   notes and Autocommit, if they are on. The <kbd>Logs</kbd> button
   opens a table of the jobs, each with its log. A run with warnings did its
   work, but one part went wrong or waits for the next run. For example, one
-  feed could not be read. Jobs then says 2 warnings, and the log lists them.
+  feed could not be fetched. Jobs then says 2 warnings, and the log lists them.
   A warning shows in the logs for up to 2 runs in a row. After this, the
   warning is upgraded to a failure.
 - **Today's digest**: the papers in the latest digest. <kbd>Open in
@@ -584,13 +584,17 @@ section is open.
 > PubMed search, narrow the search so that it finds fewer papers a day.
 
 > **Add a feed**
-> Click <kbd>Add feed</kbd>, paste a journal's web page or feed address, and
+> Click <kbd>Add feed</kbd>, paste a journal's web page, feed address or ISSN, and
 > click <kbd>Find feed</kbd>. The app lists the feeds it finds at that
 > address, with their titles, number of entries and newest entry. Pick one,
 > choose a <kbd>Section</kbd>, and click <kbd>Add</kbd>.
 >
-> - Some publishers block automated readers, which shows as HTTP 403. Their
->   feeds won't work from your computer, and the panel says so.
+> - Some publishers block apps that fetch feeds automatically. Fetch feeds
+>   then shows an HTTP 403 error for the feed. You can fetch papers from such
+>   a journal through Crossref, which registers paper DOIs. Click
+>   <kbd>Add feed</kbd> and paste the journal's ISSN. The first time, Fetch
+>   feeds collects the papers of the last 60 days. After that, each run
+>   collects all papers that are new since the one before.
 > - For a PubMed search, click Create RSS under the search box on PubMed,
 >   and paste the address it gives you.
 
@@ -1163,7 +1167,8 @@ e-mail.
 When a feed gives no abstract for a paper, Fetch feeds asks Europe PMC, then
 OpenAlex, using the paper's DOI or title. It asks Crossref for each paper's
 journal. ScienceDirect feeds have no DOIs, so for those papers it also asks
-Crossref for the DOI. Find feed asks Crossref for a journal's ISSN, using
+Crossref for the DOI. For a Crossref feed, Fetch feeds asks Crossref for the
+journal's newest papers. Find feed asks Crossref for a journal's ISSN, using
 the journal's name. These services see which paper or journal was asked
 about, your internet address, and the contact e-mail, if you entered one in
 Settings → Feeds. They don't see your interests. All three are free public

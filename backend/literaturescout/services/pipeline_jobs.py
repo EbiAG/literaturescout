@@ -258,19 +258,19 @@ def feed_names(config: Config) -> dict[str, str]:
 
 
 def fetch_outcome(report: dict, names: dict[str, str]) -> Outcome:
-    """A feed that could not be read, or sent no papers: a warning. No feed read at all: failed."""
+    """A feed that could not be fetched, or sent no papers: a warning. No feed fetched at all: failed."""
     from .feeds import name_from_url
 
     feeds = report.get("feeds") or []
     bad = [f for f in feeds if f.get("status") != 200 or f.get("error")]
     if feeds and len(bad) == len(feeds):
-        return Outcome(failures=["No feed could be read. Check the internet connection."])
+        return Outcome(failures=["No feed could be fetched. Check the internet connection."])
     out = Outcome()
     for f in bad:
         url = f.get("url") or ""
         name = names.get(url) or f.get("title") or name_from_url(url)
         err = f.get("error") or f"HTTP {f.get('status')}"
-        text = f"{name}: the feed sent no papers." if err == "0 entries" else f"{name}: the feed could not be read ({err})."
+        text = f"{name}: the feed sent no papers." if err == "0 entries" else f"{name}: the feed could not be fetched ({err})."
         out.warnings.append(Warn(text, f"feed:{url}"))
     return out
 

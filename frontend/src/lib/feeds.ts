@@ -93,9 +93,23 @@ export function useFeedEdit<TBody>(path: string) {
   });
 }
 
+const CROSSREF_FEED = /^https?:\/\/api\.crossref\.org\/journals\/(\d{4}-?\d{3}[\dXx])\/works\/?$/i;
+
+/** The ISSN of a journal followed through Crossref (a Crossref feed), else null. */
+export function crossrefIssn(url: string): string | null {
+  const m = url.match(CROSSREF_FEED);
+  return m ? m[1].toUpperCase() : null;
+}
+
+/** How a feed's address is shown: "Crossref, ISSN 1545-2069", or the address without https:// and www. */
+export function feedAddress(url: string): string {
+  const issn = crossrefIssn(url);
+  return issn ? `Crossref, ISSN ${issn}` : url.replace(/^https?:\/\/(www\.)?/, "");
+}
+
 export type FeedCandidate = {
   url: string;
-  source: "direct" | "link" | "anchor" | "template" | "guess";
+  source: "direct" | "link" | "anchor" | "template" | "guess" | "crossref";
   label: string | null;
   test: TestFetchResult | null;
 };
@@ -103,7 +117,7 @@ export type FeedCandidate = {
 export type DiscoveryResult = {
   input: string;
   url: string;
-  kind: "feed" | "page" | "blocked" | "error";
+  kind: "feed" | "page" | "blocked" | "error" | "issn";
   status: number;
   page_title: string | null;
   issns: string[];
