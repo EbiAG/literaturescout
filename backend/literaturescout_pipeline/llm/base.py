@@ -57,10 +57,12 @@ class LLM(Protocol):
     label: str  # human-readable: "llama3.2:1b via Ollama (local)"; printed on digests
     model: str
 
-    def complete(self, system: str, prompt: str, schema: dict | None = None) -> Reply:
+    def complete(self, system: str, prompt: str, schema: dict | None = None, max_tokens: int | None = None) -> Reply:
         """One turn: system instructions, the user prompt, an optional JSON
         schema the answer must follow. Returns the raw text; callers parse
-        it with `jsonrepair.parse_json` when a schema was given."""
+        it with `jsonrepair.parse_json` when a schema was given.
+        `max_tokens`: the longest answer, so a model that runs on stops
+        (local servers only; the cloud and the CLI tools set their own)."""
         ...
 
     def list_models(self) -> list[str]:

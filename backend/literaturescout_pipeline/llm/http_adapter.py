@@ -74,17 +74,17 @@ class HttpLLM:
         return r
 
     # ------------------------------------------------------------ protocol --
-    def complete(self, system: str, prompt: str, schema: dict | None = None) -> Reply:
+    def complete(self, system: str, prompt: str, schema: dict | None = None, max_tokens: int | None = None) -> Reply:
         if self.settings.needs_key and not self._key:
             raise LLMUnavailable(f"No API key for {self.server}: store one above or set {self.settings.api_key_env}.")
         use_schema = schema is not None and self._schema_ok is not False
-        body = self._body(system, prompt, schema, use_schema)
+        body = self._body(system, prompt, schema, use_schema, max_tokens)
         t0 = time.monotonic()
         r = self._post("chat/completions", body)
         if r.status_code == 400 and use_schema and self._schema_ok is None and _mentions_format(r):
             # the server does not take response_format: say so in the prompt instead
             self._schema_ok = False
-            body = self._body(system, prompt, schema, False)
+            body = self._body(system, prompt, schema, False, max_tokens)
             r = self._post("chat/completions", body)
             use_schema = False
         elif r.status_code == 200 and use_schema and self._schema_ok is None:
@@ -111,7 +111,7 @@ class HttpLLM:
             raw=data,
         )
 
-    def _body(self, system: str, prompt: str, schema: dict | None, use_schema: bool) -> dict:
+    def _body(self, system: str, prompt: str, schema: dict | None, use_schema: bool, max_tokens: int | None = None) -> dict:
         user = prompt if (schema is None or use_schema) else f"{prompt}\n\n{schema_instruction(schema)}"
         messages = []
         if system:
@@ -123,6 +123,11 @@ class HttpLLM:
             # Qwen3's thinking more than doubles the time per batch (on a CPU, past the time-out).
             # Ollama takes "none" from models that cannot think too; a note keeps the model's default
             body["reasoning_effort"] = "none"
+        if max_tokens and self.settings.mode == "local":
+            # a local model that repeats itself at temperature 0 otherwise runs until the server's own limit
+            # (Ollama: 10 minutes), and holds the server from every other call meanwhile. Cloud APIs are left
+            # alone: some reject max_tokens, and on reasoning models it would count the thinking too
+            body["max_tokens"] = max_tokens
         if use_schema and schema is not None:
             body["response_format"] = {
                 "type": "json_schema",

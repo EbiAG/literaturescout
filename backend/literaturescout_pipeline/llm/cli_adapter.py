@@ -78,7 +78,7 @@ class CliLLM:
         """The resolved command (PATHEXT-aware on Windows: claude.exe, gemini.cmd)."""
         return shutil.which(self.template[0])
 
-    def complete(self, system: str, prompt: str, schema: dict | None = None) -> Reply:
+    def complete(self, system: str, prompt: str, schema: dict | None = None, max_tokens: int | None = None) -> Reply:  # max_tokens: the CLI tools set their own
         exe = self.executable
         if exe is None:
             raise LLMUnavailable(f"{self.tool} is not installed on this computer: install it and sign in.")

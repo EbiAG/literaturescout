@@ -30,6 +30,11 @@ MAX_BATCH = 25  # papers per call even with a huge window: answers degrade past 
 MIN_BATCH = 1
 CHARS_PER_TOKEN = 4  # rough, deliberately pessimistic for English prose
 ANSWER_TOKENS_PER_PAPER = 120  # the model's JSON per paper, reserved out of the window
+# The longest answer a call may give: about 80 tokens per paper is usual, so this is room for four
+# times that. A model that runs on (2026-12-04: one batch generated for 10 minutes) stops in about
+# a minute and a half on a GPU instead, and the papers its cut-off answer misses are asked again alone.
+ANSWER_CAP_PER_PAPER = 300
+ANSWER_CAP_BASE = 500
 
 Log = Callable[[str], None]
 
@@ -183,7 +188,7 @@ def _ask(llm: LLM, batch: list[dict], rubric: str, run: ScoreRun, log: Log, what
     prompt = build_prompt(batch, rubric, instructions)
     t0 = time.monotonic()
     try:
-        reply = llm.complete(prompts.SYSTEM, prompt, prompts.SCORING_SCHEMA)
+        reply = llm.complete(prompts.SYSTEM, prompt, prompts.SCORING_SCHEMA, max_tokens=answer_cap(len(batch)))
     except LLMUnavailable:
         raise
     except LLMTimeout as e:
@@ -203,6 +208,8 @@ def _ask(llm: LLM, batch: list[dict], rubric: str, run: ScoreRun, log: Log, what
     run.prompt_tokens += reply.prompt_tokens or 0
     run.completion_tokens += reply.completion_tokens or 0
     run.json_enforced = run.json_enforced or reply.json_enforced
+    if _cut_off(reply):
+        log(f"{what}: the answer reached the limit of {answer_cap(len(batch))} tokens and was cut off")
     try:
         data = parse_json(reply.text, (dict, list))
     except JSONRepairError as e:
@@ -223,6 +230,19 @@ def _ask(llm: LLM, batch: list[dict], rubric: str, run: ScoreRun, log: Log, what
     if len(out) < len(batch):
         log(f"{what}: {len(out)}/{len(batch)} answered")
     return out
+
+
+def answer_cap(n_papers: int) -> int:
+    """The longest answer for a call with this many papers (max_tokens)."""
+    return ANSWER_CAP_BASE + ANSWER_CAP_PER_PAPER * n_papers
+
+
+def _cut_off(reply) -> bool:
+    """The server stopped the answer at max_tokens (OpenAI-style finish_reason "length")."""
+    try:
+        return reply.raw["choices"][0].get("finish_reason") == "length"
+    except (TypeError, KeyError, IndexError, AttributeError):
+        return False
 
 
 def _clean_answer(row) -> dict | None:

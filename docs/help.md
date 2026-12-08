@@ -51,7 +51,8 @@ After that, Home shows the same steps until everything is set up. Each step
 links to its page. The steps you see depend on the modules you chose:
 
 1. **Feeds** (Settings → Feeds): click <kbd>Add feed</kbd>, paste a
-   journal's web address or ISSN and pick one of the feeds it finds.
+   journal's web address or ISSN and pick one of the feeds it finds. If the
+   app finds no feed, see Finding feeds in Settings → Feeds.
 2. **Interests** (Settings → Interests), for a digest: add your research
    interests, a sentence or two each. The app uses them to rank and screen
    the papers for the daily digest.
@@ -589,14 +590,7 @@ section is open.
 > address, with their titles, number of entries and newest entry. Pick one,
 > choose a <kbd>Section</kbd>, and click <kbd>Add</kbd>.
 >
-> - Some publishers block apps that fetch feeds automatically. Fetch feeds
->   then shows an HTTP 403 error for the feed. You can fetch papers from such
->   a journal through Crossref, which registers paper DOIs. Click
->   <kbd>Add feed</kbd> and paste the journal's ISSN. The first time, Fetch
->   feeds collects the papers of the last 60 days. After that, each run
->   collects all papers that are new since the one before.
-> - For a PubMed search, click Create RSS under the search box on PubMed,
->   and paste the address it gives you.
+> If the app finds no feed, see Finding feeds below.
 
 ![Add feed opened: the address box and Find feed.](help-images/settings-feeds-add.webp)
 
@@ -624,6 +618,72 @@ Two panels below the list set how the papers are fetched:
     slow service can't hold up the run. It starts at 3. The next run tries
     the service again. When this is off, the app keeps trying every service
     for every paper.
+
+#### Finding feeds
+
+A feed lists a journal's newest papers. Every morning, Fetch feeds collects
+the new papers from all your feeds. Fetch feeds also looks up the abstracts
+that a feed leaves out. If the digest is on, the digest then ranks the new
+papers.
+
+**1. Paste the journal's home page.** Click <kbd>Add feed</kbd>, paste the
+address of the journal's home page and click <kbd>Find feed</kbd>. For
+example, for `https://www.nature.com/ncomms` the app finds the feed of
+Nature Communications. If the app finds more than one feed, choose the one
+with the newest papers.
+
+**2. If the app finds no feed on the home page, look on the journal's
+website.** From the journal's home page, find the orange RSS icon, or a link
+called **RSS**, **Feeds**, **Subscribe** or **Alerts**. Such links are often
+at the bottom of the page. The link usually takes you to a page that lists
+the journal's feeds. Paste the address of that page into Add feed, and the
+app finds the feeds on that page.
+
+Some sites block the app from their home page, but not from their other
+pages. For example, the Journal of Experimental Biology blocks the app from
+its home page. On the journal's website, click **Sign up for alerts**, then
+**RSS**. Paste the address of that page into Add feed:
+`https://journals.biologists.com/jeb/pages/rss`.
+
+If the app can't open the page of feeds either, copy the link of one feed
+instead. Right-click the feed's link and choose **Copy link**. Then paste
+the link into Add feed.
+
+**3. If the feed is blocked too, use Crossref.** Some publishers also block
+apps from their feeds. The app then says that the feed blocks automated
+fetches. For a feed already on your list, Fetch feeds shows an HTTP 403
+error. You can fetch papers from such a journal through Crossref, which
+registers paper DOIs.
+
+Click <kbd>Add feed</kbd> and paste the journal's ISSN. For example, the
+ISSN of the Annual Review of Ecology, Evolution, and Systematics is
+`1545-2069`. You'll find the ISSN on the journal's website, usually under
+About. The first time, Fetch feeds collects the papers of the last 60 days.
+After that, each run collects all papers that are new since the one before.
+If Crossref has no abstract for a paper, Fetch feeds looks one up, as for
+any feed.
+
+**4. To create your own feed for a topic, turn a PubMed search into a
+feed.**
+
+1. Search for your topic on pubmed.ncbi.nlm.nih.gov, for example social
+   networks.
+2. Click **Create RSS** under the search box.
+3. Choose how many papers the feed lists under **Number of items
+   displayed**. Base the number on how many papers on your topic come out
+   in a day, up to the maximum of 100 that PubMed allows.
+4. Click **Create RSS**, then **Copy**.
+5. Paste the address into Add feed.
+
+PubMed lists a paper a few days to a few weeks after the journal publishes
+the paper.
+
+**Other topic feeds.** Some publishers have a feed for each subject. For
+example, nature.com has a feed for animal behaviour:
+`https://www.nature.com/subjects/animal-behaviour.rss`. bioRxiv lists its
+subject feeds at `https://www.biorxiv.org/alertsrss`. The app can't open
+that page, so right-click the subject you want and choose **Copy link**.
+Then paste the link into Add feed.
 
 ### Interests
 

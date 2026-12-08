@@ -11,6 +11,9 @@ could mean.
 5. A Crossref feed by the journal's ISSN, when the user pastes an ISSN, or
    when the page gives one and none of the publisher's feeds answered
    (publishers that block apps that fetch feeds, such as Annual Reviews).
+   Only for a journal's own page: never on PubMed, and only when Crossref's
+   name for the journal matches the page's title (a page listing papers
+   from many journals carries their ISSNs too).
 
 Every candidate is test-fetched (the same fetch the scout does) so the user
 picks from feeds that answered, with title and entry count. Network access
@@ -22,6 +25,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+import unicodedata
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -59,7 +63,17 @@ Tester = Callable[[str], TestFetchResult]
 IssnLookup = Callable[[str], list[tuple[str, list[str]]]]  # query -> [(journal title, [ISSNs])]
 ISSN_HOSTS = ("sciencedirect.com",)  # feeds keyed by ISSN; the page often refuses scripted clients
 BLOCK_CODES = (403, 429, 503)  # how a site that blocks apps answers
-BLOCKED_NOTE = "This site blocks automated fetches. To fetch papers from this journal, paste its ISSN. You'll find it on the journal's web page, usually under About."
+BLOCKED_NOTE = (  # the page blocks the app; its other pages, and its feeds, may not
+    "This site blocks automated fetches of its home page. Its other pages may still work. "
+    "From the journal's home page, find the RSS link and paste the address it takes you to. "
+    "If the feed is blocked too, paste the journal's ISSN."
+)
+BLOCKED_FEED_NOTE = (  # the feed itself blocks the app: Crossref is the way left
+    "This feed blocks automated fetches. To fetch papers from this journal, paste the journal's ISSN. "
+    "You'll find the ISSN on the journal's website, usually under About."
+)
+FEED_URL_RE = re.compile(r"(\.(xml|rss|atom)$|/rss\b|/feeds?\b|showfeed|[?&](feed|rss)=)", re.IGNORECASE)
+TITLE_STOPWORDS = {"of", "the", "and", "for", "in", "on", "a", "an", "to"}
 
 
 class Candidate(BaseModel):
@@ -96,6 +110,7 @@ def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, w
     url = raw if re.match(r"^https?://", raw, re.IGNORECASE) else f"https://{raw}"
     host = _host(url)
     note = _host_note(host)
+    on_pubmed = _is_pubmed(host)  # a search lists papers from many journals: never offer one of them
     try:
         page = get(url)
     except Exception as e:  # noqa: BLE001 - a network error is a result
@@ -106,9 +121,11 @@ def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, w
     if page.status != 200:
         issns, title = _issns_from_lookup(url, [], lookup_issns)
         cands = _tested(_dedupe(templates_for(url, issns)), test, limit, workers)
-        cands = _with_crossref(cands, issns, test)
+        # the ISSNs come from the registry lookup by the journal's name in the address, not from a page: no title to match
+        cands = cands if on_pubmed else _with_crossref(cands, issns, test, title, match_title=False)
         kind = "page" if any(c.ok for c in cands) else "blocked"
-        why = BLOCKED_NOTE if page.status in BLOCK_CODES else f"The page answered HTTP {page.status}."
+        blocked_note = BLOCKED_FEED_NOTE if FEED_URL_RE.search(url) else BLOCKED_NOTE
+        why = blocked_note if page.status in BLOCK_CODES else f"The page answered HTTP {page.status}."
         if kind == "page":
             why = f"The page answered HTTP {page.status}, but a feed for it answered."
         return DiscoveryResult(input=raw, url=url, kind=kind, status=page.status, page_title=title, issns=issns, candidates=cands, note=note or why, seconds=_since(t0))
@@ -129,9 +146,10 @@ def discover(url: str, get: Getter, test: Tester, limit: int = MAX_CANDIDATES, w
     cands += [Candidate(url=h, source="anchor", label=t) for h, t in parsed.anchors]
     cands += guesses_for(url)
     cands = _tested(_dedupe(cands), test, limit, workers)
-    cands = _with_crossref(cands, issns, test)
+    if not on_pubmed:
+        cands = _with_crossref(cands, issns, test, parsed.title)
     if not note and not any(c.ok for c in cands) and any(c.test and c.test.status in BLOCK_CODES for c in cands):
-        note = BLOCKED_NOTE
+        note = BLOCKED_FEED_NOTE
     if not cands and not note:
         note = "No feed link on this page and no known pattern for this publisher. Look for an RSS icon on the journal's site, or paste the feed address directly."
     return DiscoveryResult(input=raw, url=url, kind="page", status=200, page_title=parsed.title, issns=issns, candidates=cands, note=note, seconds=_since(t0))
@@ -330,17 +348,41 @@ def _crossref_candidate(issn: str) -> Candidate:
     return Candidate(url=crossref_feed.feed_url(issn), source="crossref", label="Crossref")
 
 
-def _with_crossref(cands: list[Candidate], issns: list[str], test: Tester) -> list[Candidate]:
+def _with_crossref(cands: list[Candidate], issns: list[str], test: Tester, page_title: str | None, match_title: bool = True) -> list[Candidate]:
     """When none of the publisher's feeds answered: the journal through Crossref,
     by the page's ISSN (print and online ISSN name the same journal, so the
-    first that Crossref knows). Only a Crossref feed that answered is added."""
+    first that Crossref knows). Only a Crossref feed that answered is added, and,
+    with `match_title`, only when Crossref's name for the journal is in the
+    page's title: an ISSN on a page that lists other journals' papers is not
+    the page's journal."""
     if not issns or any(c.ok for c in cands):
         return cands
     for issn in issns[:2]:
         tried = _tested([_crossref_candidate(issn)], test, 1, 1)
-        if tried and tried[0].ok:
-            return tried + cands
+        if not (tried and tried[0].ok):
+            continue
+        if match_title and not _names_journal(page_title, tried[0].test.title if tried[0].test else None):
+            continue
+        return tried + cands
     return cands
+
+
+def _title_words(text: str) -> set[str]:
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return {w for w in re.findall(r"[a-z0-9]+", plain) if w not in TITLE_STOPWORDS}
+
+
+def _names_journal(page_title: str | None, journal: str | None) -> bool:
+    """Every word of the journal's name is in the page's title ("Annual Review of
+    Entomology" in "Annual Review of Entomology | Annual Reviews")."""
+    if not page_title or not journal:
+        return False
+    words = _title_words(journal)
+    return bool(words) and words <= _title_words(page_title)
+
+
+def _is_pubmed(host: str) -> bool:
+    return "pubmed.ncbi.nlm.nih.gov" in host or host.endswith("ncbi.nlm.nih.gov")
 
 
 def _wiley_issn(jid: str) -> str:
@@ -365,17 +407,24 @@ def guesses_for(url: str) -> list[Candidate]:
 
 
 def _host_note(host: str) -> str | None:
-    if "pubmed.ncbi.nlm.nih.gov" in host or host.endswith("ncbi.nlm.nih.gov"):
+    if _is_pubmed(host):
         return (
-            "PubMed search feeds cannot be built from the address. On PubMed, run the search, open \"Create RSS\" under the search box, "
-            "set the number of items to 100, click Create RSS and paste the address it gives you here."
+            "To follow a PubMed search, run the search on PubMed and click Create RSS under the search box. "
+            "Under Number of items displayed, choose a number based on how many papers on your topic come out in a day. "
+            "Click Create RSS, then Copy, and paste the address here."
         )
     if "scholar.google" in host:
-        return "Google Scholar has no RSS feeds; its alerts arrive by e-mail only."
-    if host.endswith(("biorxiv.org", "medrxiv.org")):
-        return "bioRxiv's subject feeds are listed at biorxiv.org/alertsrss; copy the one you want from there."
-    if host.endswith("academic.oup.com"):
-        return "Oxford Academic lists each journal's feed under its Alerts / RSS link; the address cannot be built from the journal's name."
+        return "Google Scholar has no RSS feeds. Its alerts come only by e-mail."
+    if host.endswith("biorxiv.org"):  # the pages block the app, the subject feeds (connect.biorxiv.org) do not
+        return (
+            "bioRxiv lists its subject feeds at biorxiv.org/alertsrss. The app can't open that page, "
+            "so copy the link of the subject you want and paste the link here."
+        )
+    if host.endswith("academic.oup.com"):  # the pages block the app, the feeds (/rss/site_...) do not
+        return (
+            "Oxford Academic blocks the app from its pages, but not from its feeds. From the journal's home page, "
+            "find the RSS link. Copy the link of the feed you want and paste the link here."
+        )
     return None
 
 
